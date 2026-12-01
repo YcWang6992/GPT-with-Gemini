@@ -1,0 +1,22 @@
+# Private local overrides (never commit personal Worker URLs, workspace IDs, or machine paths)
+*.local.md
+*-local.md
+local-connectors.md
+
+# Secrets, tokens, and runtime state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+oauth.json
+health-state.json
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+node_modules/
+.wrangler/

@@ -1,0 +1,7 @@
+interface:
+  display_name: "LLM Collab"
+  short_description: "Cross-agent planning and code review with web LLMs"
+  default_prompt: "Use $llm-collab to coordinate web LLM planning or independent review with local execution."
+
+policy:
+  allow_implicit_invocation: true
