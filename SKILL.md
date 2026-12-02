@@ -1,6 +1,6 @@
 ---
 name: gpt-with-gemini
-description: Coordinate Codex and Antigravity (AGY) through named sessions and shared files, or consult ChatGPT Web and Gemini Web through read-only workspace connectors. Use for cross-agent implementation, planning, visual editing, or independent review.
+description: Coordinate Codex and Antigravity (AGY) through named sessions and shared files. Set up or repair stable Cloudflare HTTPS addresses and OAuth workspace connectors for ChatGPT Web and Gemini Web. Use for cross-agent implementation, planning, visual editing, or independent review.
 ---
 
 # GPT-with-Gemini
@@ -25,6 +25,8 @@ The JSON reply includes the destination’s `session` and its `reply`. Keep each
 Both agents need access to the same files. Repeat `--file` to share workspace-relative paths. To send the actual contents of a specific UTF-8 text file with the message, use `--attach-text PATH`. Only attach material the user has authorized for that peer. Across machines, provide the same revision or transfer the agreed inputs first. Assign each changed file to one writer at a time. For a generated file, agree on the output path and open the result locally. Record session IDs, remaining work and accepted decisions privately when the task spans several turns.
 
 ## Web conversations
+
+For first-time web access, a fixed Cloudflare address, pairing, or recovery after a restart, follow [网页端连接指南](references/web-setup.md). Inspect the existing project binding first. Reuse a working endpoint or provision the selected bridge, then pair each requested web account with its matching URL. Verify the project and a real file from each web conversation. Report which checks ran.
 
 Either local agent can contact ChatGPT Web or Gemini Web through an authorized conversation integration or browser. A workspace connector grants the web peer read access. Sending the question requires a separate conversation channel. When UI control is excluded, use an available non-UI channel or report which web step is unavailable.
 
