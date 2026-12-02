@@ -24,6 +24,8 @@ The JSON reply includes the destination’s `session` and its `reply`. Keep each
 
 Both agents need access to the same files. Repeat `--file` to share workspace-relative paths. To send the actual contents of a specific UTF-8 text file with the message, use `--attach-text PATH`. Only attach material the user has authorized for that peer. Across machines, provide the same revision or transfer the agreed inputs first. Assign each changed file to one writer at a time. For a generated file, agree on the output path and open the result locally. Record session IDs, remaining work and accepted decisions privately when the task spans several turns.
 
+Bring the peer's answer back to the user's current chat. Name the actual surface (for example, AGY CLI), quote or summarize a concrete suggestion, and say what it changed. Provide the full reply here if asked. For history lookup, give the recognizable conversation title and the ordinary navigation path (AGY CLI → `/resume` → CLI); a UUID or deep link alone is insufficient. A local AGY print-mode turn may be absent from the desktop sidebar. Importing a desktop chat into the CLI copies its history. When the user wants the original desktop conversation updated, verify delivery there or explain the available destination before substituting it. Attribute a specific model or quota charge only when observed.
+
 ## Web conversations
 
 For first-time web access, a fixed Cloudflare address, pairing, or recovery after a restart, follow [网页端连接指南](references/web-setup.md). Inspect the existing project binding first. Reuse a working endpoint or provision the selected bridge, then pair each requested web account with its matching URL. Verify the project and a real file from each web conversation. Report which checks ran.
