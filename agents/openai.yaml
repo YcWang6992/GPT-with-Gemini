@@ -1,7 +1,7 @@
 interface:
-  display_name: "LLM Collab"
-  short_description: "Cross-agent planning and code review with web LLMs"
-  default_prompt: "Use $llm-collab to coordinate web LLM planning or independent review with local execution."
+  display_name: "GPT-with-Gemini"
+  short_description: "Connect Codex and AGY sessions or consult their web peers"
+  default_prompt: "Use $gpt-with-gemini to coordinate Codex and Gemini in the agreed conversation."
 
 policy:
   allow_implicit_invocation: true
