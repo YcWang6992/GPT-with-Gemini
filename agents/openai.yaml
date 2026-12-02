@@ -1,7 +1,7 @@
 interface:
   display_name: "GPT-with-Gemini"
-  short_description: "Connect Codex and AGY sessions or consult their web peers"
-  default_prompt: "Use $gpt-with-gemini to coordinate Codex and Gemini in the agreed conversation."
+  short_description: "让 Codex、AGY 或网页对话协作，按项目配置和复用连接"
+  default_prompt: "用 $gpt-with-gemini 和 AGY 一起审查当前项目的修改。"
 
 policy:
   allow_implicit_invocation: true

@@ -1,41 +1,40 @@
 ---
 name: gpt-with-gemini
-description: Coordinate Codex and Antigravity (AGY) through named sessions and shared files. Set up or repair stable Cloudflare HTTPS addresses and OAuth workspace connectors for ChatGPT Web and Gemini Web. Use for cross-agent implementation, planning, visual editing, or independent review.
+description: 和 AGY、Codex、Gemini 网页版或 ChatGPT 网页版协作完成审查、设计和实现。根据对方和任务确定会话，共享当前工作区；首次接入或恢复网页协作时，配置只读桥、Cloudflare 固定入口与 OAuth 配对。
 ---
 
 # GPT-with-Gemini
 
-GPT and Codex own facts, the plan, backend implementation and verification. Gemini and AGY own frontend implementation, interaction and visual design, and language editing. Ask Gemini which caveats or fallback branches can go and why. Ask GPT to check proposed paths, interfaces and factual claims against the repository or a test. Resolve disagreements against the task and evidence.
+用户只需说「和谁协作，做什么」，例如「和 AGY 一起审查这次修改」。发起方负责找到项目、联系对方、核实回复并把结果交回当前对话。
 
-## Choose the conversation
+## 从一句话开始
 
-Honor the requested peer and surface. AGY refers to the local agent. If “Gemini” or “GPT” could mean a local agent or a web conversation and the distinction matters, ask. Continue an established task in its known session. Resolve a supplied title against the account and project, then retain its UUID or URL. Create a new chat when requested or already authorized. If the destination is unclear, ask once, e.g. “新开一个会话，还是继续这个项目里的《首页改版》？” If a named session cannot be found, ask before substituting a different chat.
+1. 以用户指名的项目为准，否则沿用当前任务的工作区。只有当前目录是技能目录、临时目录等且上下文也无法确定项目时，才询问项目路径。
+2. 明确指定桌面、CLI、网页、项目或会话时照办。沿用已建立的称呼；没有上下文时，「AGY / Antigravity」和「Codex」走本地 CLI，「Gemini 网页版 / ChatGPT 网页版」走对应网页。单说「Gemini」默认本地 AGY，「ChatGPT」默认网页。单说「GPT」从 AGY 发起时默认本地 Codex。交付时说清实际入口。
+3. 同一任务续用已确认的会话。新任务未指定会话时，直接在目标项目新开协作会话。用户点名既有对话时，用标题、账号和项目解析到唯一 UUID 或 URL；有重名或找不到时，只问缺少的辨别信息。保持不同产品的会话 ID 独立。
+4. 本地协作直接走下节。网页协作先查宿主工作约定中链接的私有连接手册，再查 `~/.config/gpt-with-gemini/workspaces/` 下以项目命名的本机记录，并核对绝对路径和实际绑定。已有可用连接直接用；新项目或连接失效才进入[网页配置指南](references/web-setup.md)。
 
-## Local agents
+## 本地协作
 
-Either local agent can call [the peer CLI](scripts/peer.py) from its shell. Use Python 3.9+, the agreed workspace and exactly one of `--new` or `--session UUID`. The destination CLI must be installed and signed in. Adapt the executable and skill path to the host.
+在目标项目根目录执行。首次检查 Python 3.9+ 和接收方官方 CLI；缺少哪一项就按[安装说明](README.md#安装)补哪一项。AGY 和 Codex 在各自官方客户端登录。两个本地进程通过共享目录和标准输入输出交接任务。
 
 ```sh
-python /path/to/gpt-with-gemini/scripts/peer.py agy --new --workspace . --file README.md --message "请读首页，给第一次安装的读者改写第一段。直接回稿。"
-python /path/to/gpt-with-gemini/scripts/peer.py codex --session CODEX_UUID --workspace . --file README.md --message "核对安装命令和仓库结构，指出依据。"
+python ~/.codex/skills/gpt-with-gemini/scripts/peer.py agy --new --workspace . --file README.md --message "审查安装说明，指出第一次使用会卡在哪一步。"
+python ~/.codex/skills/gpt-with-gemini/scripts/peer.py agy --session AGY_UUID --workspace . --message "请复核刚刚修改的说明。"
 ```
 
-The JSON reply includes the destination’s `session` and its `reply`. Keep each provider’s ID with its project. For AGY candidates use `agy conversations list`; use AGY’s import/resume facility if the requested desktop chat is absent from the CLI. For Codex use the host’s chat list or `codex resume` picker. Use synchronous resume on idle peers. For a busy Codex chat, where supported, use `codex queue --thread UUID --message "…"`. Queue acceptance confirms delivery to the queue; read the eventual response before reporting completion. Return directly to the caller and avoid starting a synchronous call back into a waiting parent.
+脚本路径按安装位置调整。反向调用用 `codex`，续聊传 Codex 自己的 UUID。用 `--file` 传项目内相对路径，可重复；`--attach-text` 会发送指定文件的 UTF-8 全文，仅用于已授权交给对方的文件。跨机器先同步所需文件及版本。返回 JSON 含 `session`、`reply`。
 
-Both agents need access to the same files. Repeat `--file` to share workspace-relative paths. To send the actual contents of a specific UTF-8 text file with the message, use `--attach-text PATH`. Only attach material the user has authorized for that peer. Across machines, provide the same revision or transfer the agreed inputs first. Assign each changed file to one writer at a time. For a generated file, agree on the output path and open the result locally. Record session IDs, remaining work and accepted decisions privately when the task spans several turns.
+**AGY 模型。** 每次新建和续聊都优先请求 Neon High。CLI 在执行任务前明确报告该模型不可用时，脚本切到 Hydrogen XHigh，最多一次。看到切换提示就用用户的语言告知，最终回复也要注明，例如「Neon High 本次额度已用完，AGY 已改用 Hydrogen XHigh」。只引用实际原因。备用也失败时，报告两次结果；登录、网络、权限或任务中途失败时先处理对应问题，检查会话与已完成的工作后再续接。JSON 的 `requested_model` 是传给 CLI 的选择，`model` 是 CLI 回报的值，`fallback_reason` 仅在回退成功时出现。如果实际回报与请求不符，明确告知用户。
 
-Bring the peer's answer back to the user's current chat. Name the actual surface (for example, AGY CLI), quote or summarize a concrete suggestion, and say what it changed. Provide the full reply here if asked. For history lookup, give the recognizable conversation title and the ordinary navigation path (AGY CLI → `/resume` → CLI); a UUID or deep link alone is insufficient. A local AGY print-mode turn may be absent from the desktop sidebar. Importing a desktop chat into the CLI copies its history. When the user wants the original desktop conversation updated, verify delivery there or explain the available destination before substituting it. Attribute a specific model or quota charge only when observed.
+已有 AGY 会话用 `agy conversations list` 查找。在交互 CLI 中可用 `/resume → CLI` 按标题翻历史。导入桌面对话会生成副本；用户指定原桌面对话时，须确认能向原会话回写。Codex 会话可用宿主聊天列表或 `codex resume` 查找。对方正忙时，若支持 `codex queue --thread UUID --message "…"`，等收到实际回复再交付。避免对正在同步等待的上游再次发起同步调用。
 
-## Web conversations
+## 网页协作
 
-For first-time web access, a fixed Cloudflare address, pairing, or recovery after a restart, follow [网页端连接指南](references/web-setup.md). Inspect the existing project binding first. Reuse a working endpoint or provision the selected bridge, then pair each requested web account with its matching URL. Verify the project and a real file from each web conversation. Report which checks ran.
+首次配置按[网页配置指南](references/web-setup.md)完成域名或 Worker、项目绑定、OAuth 配对和实际读文件。用已授权的对话工具或浏览器向指定网页会话发送任务；只读连接器负责给网页读文件。用户排除浏览器操作时，使用已有可发消息的会话通道；缺少通道时说明阻点。
 
-Either local agent can contact ChatGPT Web or Gemini Web through an authorized conversation integration or browser. A workspace connector grants the web peer read access. Sending the question requires a separate conversation channel. When UI control is excluded, use an available non-UI channel or report which web step is unavailable.
+在目标对话中选中该项目连接器，提供要审查的路径和必要的版本信息。请对方打开文件并引用具体依据，再与本机原文核对。收到投递确认后等待回复，只有确认消息缺失才重发。对方报告无法访问时，先查选中的连接器、工作区绑定和实际读取结果。
 
-Send the goal, relevant paths, revision and a short verification summary. For file-dependent questions, have the web peer verify workspace identity on first contact and after switches. Resolve a mismatch before inspection. Switching a shared connector may redirect other conversations. Give explicit paths for untracked files and a comparison revision for committed changes. Have the reviewer state what it could actually inspect and identify inaccessible baselines. Verify delivery in the intended thread before waiting. Resend only after confirming the message is absent.
+## 协作与交付
 
-## Finish at the requested scope
-
-- **Plan only.** Verify feasibility and return the plan and acceptance checks.
-- **Review only.** Start from the specified change, verify findings locally and report the verdict and coverage. Only edit when implementation is authorized.
-- **Implement and review.** Agree on the plan and file ownership, make the changes, run scoped checks, send the result for peer review, and resolve confirmed issues. State any remaining evidence gap.
+遵循用户分工。双方共同设计时，先读同一份原始材料并独立提出方案，再交换理由、解决分歧。审查任务只回报发现，实施任务按文件划分写入责任，交付前由发起方核验改动和结果。告诉用户联系了谁、对方提出了哪条具体意见、最后采取了什么行动；用户要原文时提供原文。续聊 ID 留在当前任务上下文，需要跨会话接续时按项目和任务分别记在本机私有记录里。

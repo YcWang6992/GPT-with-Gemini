@@ -4,7 +4,9 @@
 
 ## 先查有没有现成的连接
 
-在要分享的项目根目录开始。让 Agent 核对项目绝对路径、正在运行的桥、绑定的工作区、网页连接器名称和固定地址。已有连接就直接做文末的读文件验证。如果共享连接器绑定的是另一个项目，切换会影响原来使用它的对话；先确定要切换，还是为当前项目单独建立入口。以下示例让两个桥各用一个主机名，配对时按网页端一一对应。
+从要分享的项目根目录开始。Agent 根据宿主的私有连接手册和已有项目记录核对绝对路径、桥实例、网页账号、连接器及固定地址。健康且匹配的直接做文末的读文件验证。若共享连接器已服务其他项目，优先为新项目建立独立绑定。用户明确要迁移旧入口时才切换原实例。
+
+首次配置按实际资源选路线。有 Cloudflare 托管域名可使用下面的 Named Tunnel。只有 Cloudflare 账号时，按[无自有域名的 workers.dev 全流程](workers-dev.md)使用技能内的 Worker 模板和公开桥。此机已装带 Worker 适配器的桥时，沿用后文的实例恢复步骤。若用户只需临时试通，两款公开桥支持 `tunnel choose -w <项目> --mode quick --json`，随后按相同的启动、配对、读文件步骤验通。直接填写临时隧道地址时，重启后需在网页重新配置。
 
 | 网页端 | 本地只读桥 | 示例地址 |
 | --- | --- | --- |
@@ -15,7 +17,19 @@
 
 准备一个已在 Cloudflare 管理 DNS 的域名、两个未占用的子域名和一台使用时保持在线的电脑。Agent 检查 Git、可运行所选桥的 Node.js、Corepack/pnpm 和 `cloudflared`。先确认网页账号能添加自定义 MCP 连接。组织账号可能需要管理员开启相应权限；Gemini 的账号和地区条件见[官方说明](https://support.google.com/gemini/answer/17209137)。
 
-1. **安装需要的桥。** 从上表克隆相应仓库到项目目录以外，在每个桥仓库里分别运行 `corepack pnpm install --frozen-lockfile` 和 `corepack pnpm build`。如果机器已有与仓库 `packageManager` 匹配的 pnpm，可直接运行 `pnpm install --frozen-lockfile` 和 `pnpm build`。下面的 PowerShell 示例中，把项目、桥路径和域名都换成自己的值。
+1. **安装需要的桥。** 若域名尚未托管，账号所有人在 Cloudflare 添加域名、核对现有 DNS 记录，按页面提示到注册商设置权威名称服务器，等该域名显示 Active。[Cloudflare 域名接入](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) Windows 可用 `winget install --id Cloudflare.cloudflared -e` 安装隧道客户端，再用 `cloudflared --version` 验证。其他系统按 [Cloudflare 安装说明](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) 操作。
+
+   在项目目录以外建工具目录。仅运行所选网页端的克隆命令，在对应仓库内核对 `package.json` 的 Node 和 pnpm 版本，随后安装和构建。若本机没有 Corepack，先安装与所用 Node 兼容的 Corepack，或使用仓库声明版本的 pnpm 直接执行同样的命令。
+
+   ```powershell
+   git clone https://github.com/XiaoDuoYa/codex-with-chatgpt.git
+   git clone https://github.com/2580m/antigravity-with-gemini.git
+   # 在选中的桥仓库中运行
+   corepack pnpm install --frozen-lockfile
+   corepack pnpm build
+   ```
+
+   后续命令均使用项目、桥和域名的实际值。只配置一个网页端时只执行它的命令。下例的 `$project` 指需要共享的项目，与桥仓库分开。
 
    ```powershell
    $project = (Resolve-Path 'D:/projects/demo').Path
@@ -32,7 +46,7 @@
    node $a2g tunnel choose -w $project --mode named --zone example.com --hostname gemini-demo.example.com --json
    ```
 
-3. **启动桥，取出各自的连接地址。** 给 Gemini 桥开一个常驻终端或后台服务，运行 `node $a2g serve --workspace $project`。从另一个终端（设好同样的路径变量）运行下面的命令。ChatGPT 桥的 `setup` 会启动或复用自己的服务。各自返回的 `workspaceName` 应与项目相符，`mcpUrl` 应为上一步选定的 HTTPS 主机名加 `/mcp`。如果返回本机地址或随机的 `trycloudflare.com`，先检查域名授权和隧道状态，再到网页填写。
+3. **启动桥，取出各自的连接地址。** 在对应项目执行下面的 `setup`。公开版两款桥都会启动或复用该工作区的服务；若某个安装版本提示需要手工启动，在独立终端用该桥的 `serve --workspace <项目>` 后重试。各自返回的 `workspaceName` 应与项目相符，`mcpUrl` 应为选定的 HTTPS 主机名加 `/mcp`。若固定模式下返回本机地址或随机的 `trycloudflare.com`，先检查域名授权和隧道状态，再到网页填写。
 
    ```powershell
    node $c2c setup -w $project --json
@@ -41,15 +55,15 @@
 
    每份结果里的 `pairingCode` 只用于对应网页的授权页。核对地址后，直接进入[在网页里配对](#在网页里配对)。
 
-## 已有 workers.dev 入口 · 沿用原地址
+## 使用带 Worker 适配器的桥建立或恢复 workers.dev 入口
 
 这种部署由自己的 Cloudflare Worker 提供固定网址。本地隧道重连时，桥把新的上游地址写入 Worker 的 KV，网页继续访问同一个 `https://<worker>.<账户子域>.workers.dev/mcp`。Cloudflare 提供这个子域名，无需另买域名。[workers.dev 文档](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
 
 先检查已安装桥的命令帮助和 Worker 模板。上表的公开桥提供 Named Tunnel；下面的操作适用于另带 Worker 适配器的安装。已有健康入口直接进入网页配对。需要重建绑定时：
 
-1. 在自己的 Cloudflare 账号部署适配器随附的 Worker，启用其 `workers.dev` 地址。每个独立入口使用自己的上游记录；按模板绑定 KV（C2C 扩展为 `C2C_PROXY_CONFIG`，Gemini 只读桥 GRM 为 `GRM_PROXY_CONFIG`）。
+1. 在 Cloudflare 的 Workers & Pages 启用账号的 workers.dev 子域。找到桥随附的 `workers/c2c-quick-proxy/` 或 `workers/grm-quick-proxy/`。在该目录为**新实例**准备独立的 Wrangler 配置，用唯一的 Worker 名，`main` 指向当前模板的 `worker.js`，开启 `workers_dev`。执行 `npx wrangler login`、`npx wrangler whoami` 核对目标账号。用 `npx wrangler kv namespace create <命名空间名>` 创建专属 KV，把返回的 ID 填入 `kv_namespaces`，绑定名保持模板规定的 `C2C_PROXY_CONFIG` 或 `GRM_PROXY_CONFIG`。用 `npx wrangler deploy --config <实例配置>` 发布并记录输出的根地址。已有实例先查绑定，直接复用。
 2. C2C 扩展用 `node $c2c tunnel choose -w $project --mode worker-proxy --worker-url https://<worker-host>` 绑定，将生成的 `setupSecret` 保存为该 Worker 的 `UPSTREAM_UPDATE_TOKEN`。GRM 用自己的高强度随机密钥设置同名 Worker Secret，通过本地环境变量 `GRM_WORKER_TOKEN` 将同一值交给 `node cli.mjs tunnel set-worker --url https://<worker-host>`。这里传根地址，网页端才加 `/mcp`。
-3. 启动或恢复对应的桥，让它刷新上游。核对 `/health` 返回 HTTP 200、匿名访问 `/mcp` 返回 401，且 `/.well-known/oauth-authorization-server` 中的 `issuer` 使用固定主机名。若发现临时主机名，先修复 Worker 转发或桥的公网地址配置。配对码、更新密钥和本机绑定记录保存在私有配置中。
+3. 在同一实例配置用 `npx wrangler secret put UPSTREAM_UPDATE_TOKEN --config <实例配置>` 写入上一步密钥。GRM 先以 `node cli.mjs switch "<项目绝对路径>"` 绑定该独立实例的工作区，再按该安装的说明启动或恢复服务；C2C 扩展在目标工作区运行 `setup`。让桥刷新上游，再运行下节公网检查。若发现临时主机名，先修复转发或桥的公网地址配置。保留既有实例的服务账号、状态目录和密钥。
 
 ## 在网页里配对
 
@@ -78,3 +92,17 @@ python scripts/check_web_endpoint.py https://gemini-demo.example.com/mcp
 让本地 Agent 对照目标目录里的原文。若两个目录的 README 相同，改读一份能区分它们的非敏感文件。网页端报告的工作区和文件内容都吻合，才算该端接通。
 
 长期使用时，让系统在登录或开机后启动对应桥和隧道，沿用原工作区、运行账号及状态目录。Windows 可用任务计划程序，macOS 可用 launchd，Linux 可用 systemd。选一个不影响现有协作的时间重启该服务，再用原网页连接器读取同一文件。记录每端的连接器名、地址是否保持一致、实际读到的文件和重启复验结果。如果只能验证公网健康、尚未在网页读到文件，就把网页验读列为待办。
+
+## 让下一个 Agent 找到项目
+
+已有宿主私有连接手册时，更新其项目条目即可。新机器可把下面这些字段记在 `~/.config/gpt-with-gemini/workspaces/<项目名>.md`，同名项目用不同文件名。这里只记非密信息，不要保存 OAuth 令牌、配对码或隧道更新密钥。
+
+| 字段 | 要记录的内容 |
+| --- | --- |
+| 项目 | 绝对路径、桥返回的工作区名或 ID |
+| 网页端 | ChatGPT 或 Gemini、账号别名、连接器名、固定 MCP URL |
+| 本机入口 | 桥 CLI 绝对路径、实例或服务名、状态目录、实际可复用的启动或恢复命令 |
+| 验收 | 网页实际读到的文件与日期、服务重启后原连接器的复验结果 |
+| 续聊（按需） | 仍在继续的任务名、对应产品和会话 UUID 或网页 URL |
+
+后续接到「让 Gemini 网页版审这个项目」时，按项目路径找到这一条，进入对应会话、选中连接器、读任务所需文件即可。路径或工作区身份不符才修复绑定。
