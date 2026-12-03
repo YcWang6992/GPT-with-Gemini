@@ -1,7 +1,7 @@
 interface:
   display_name: "GPT-with-Gemini"
-  short_description: "让 Codex、AGY 或网页对话协作，按项目配置和复用连接"
-  default_prompt: "用 $gpt-with-gemini 和 AGY 一起审查当前项目的修改。"
+  short_description: "让 Codex、AGY 与网页端对齐目标，用各自技能共同规划、写稿审校并完成交付"
+  default_prompt: "用 $gpt-with-gemini 对齐这轮要交付什么，让双方用各自技能共同出方案并完成。"
 
 policy:
   allow_implicit_invocation: true

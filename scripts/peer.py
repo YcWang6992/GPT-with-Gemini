@@ -12,6 +12,8 @@ from uuid import UUID
 
 NEON = "gemini-4-neon-high"
 HYDROGEN = "gemini-4-hydrogen-xhigh"
+CODEX_MODEL = "gpt-6.2-astra"
+CODEX_EFFORT = "max"
 
 
 def find_cli(peer):
@@ -26,9 +28,13 @@ def find_cli(peer):
 
 
 def ask_codex(binary, session, prompt, workspace):
-    args = [binary, "exec", "--json", "--skip-git-repo-check"]
+    args = [binary, "exec"]
     if session:
-        args.extend(["resume", session])
+        args.append("resume")
+    args.extend(["--json", "--skip-git-repo-check", "--model", CODEX_MODEL,
+                 "-c", f'model_reasoning_effort="{CODEX_EFFORT}"'])
+    if session:
+        args.append(session)
     run = subprocess.run(args + ["-"], cwd=workspace, input=prompt.encode("utf-8"),
                          stdout=subprocess.PIPE)
     session_id = reply = None
@@ -54,15 +60,18 @@ def ask_codex(binary, session, prompt, workspace):
             print(event.get("message") or event.get("error"), file=sys.stderr)
     if run.returncode or not (session_id and completed and reply):
         raise ValueError(f"Codex did not return a completed reply (session {session_id}).")
-    return {"session": session_id, "reply": reply}
+    return {"session": session_id, "reply": reply,
+            "requested_model": CODEX_MODEL, "requested_effort": CODEX_EFFORT}
 
 
 class ModelUnavailable(ValueError):
     pass
 
 
-def agy_turn(binary, session, prompt, workspace, model):
+def agy_turn(binary, session, prompt, workspace, model, agent=None):
     args = [binary, "--model", model, "--input-format", "stream-json", "--output-format", "stream-json"]
+    if agent:
+        args.extend(["--agent", agent])
     if session:
         args.extend(["--conversation", session])
     message = {"event": "user", "message": {"content": prompt}}
@@ -70,6 +79,7 @@ def agy_turn(binary, session, prompt, workspace, model):
     run = subprocess.run(args, cwd=workspace, input=data, capture_output=True)
     result = {}
     reported_model = None
+    reported_agent = None
     work_started = False
     diagnostic = ""
     for line in run.stdout.splitlines():
@@ -84,6 +94,7 @@ def agy_turn(binary, session, prompt, workspace, model):
             continue
         if event.get("event") == "init":
             reported_model = event["init"].get("model")
+            reported_agent = event["init"].get("agent")
         elif event.get("event") == "step_update":
             step = event["step_update"]
             if step.get("step_type") not in {"user_input", "error", "checkpoint"}:
@@ -106,19 +117,22 @@ def agy_turn(binary, session, prompt, workspace, model):
         if (unavailable or (rate_limited and not shared_limit)) and not work_started:
             raise ModelUnavailable(reason)
         raise ValueError(f"{model}: {reason}")
-    return {"session": result["conversation_id"], "reply": result["response"],
-            "requested_model": model, "model": reported_model}
+    output = {"session": result["conversation_id"], "reply": result["response"],
+              "requested_model": model, "model": reported_model}
+    if agent:
+        output.update(requested_agent=agent, agent=reported_agent)
+    return output
 
 
-def ask_agy(binary, session, prompt, workspace):
+def ask_agy(binary, session, prompt, workspace, agent=None):
     try:
-        return agy_turn(binary, session, prompt, workspace, NEON)
+        return agy_turn(binary, session, prompt, workspace, NEON, agent)
     except ModelUnavailable as error:
         reason = str(error)
     notice = f"AGY Neon High unavailable ({reason}). Switching to Hydrogen XHigh."
     print(notice, file=sys.stderr, flush=True)
     try:
-        result = agy_turn(binary, session, prompt, workspace, HYDROGEN)
+        result = agy_turn(binary, session, prompt, workspace, HYDROGEN, agent)
     except (OSError, ValueError, KeyError) as error:
         raise ValueError(f"{notice} Hydrogen XHigh failed: {error}") from error
     result["fallback_reason"] = reason
@@ -137,13 +151,25 @@ def main():
     parser.add_argument("--attach-text", action="append", type=Path, default=[],
                         help="Send the UTF-8 contents of a named text file (repeatable)")
     parser.add_argument("--message", help="Prompt (default: UTF-8 stdin)")
+    parser.add_argument("--goal", help="Shared outcome agreed for this task")
+    parser.add_argument("--skill", help="Invoke a skill by its name in the receiving CLI")
+    parser.add_argument("--agent", help="Select an installed Antigravity agent (see: agy agents)")
     args = parser.parse_args()
+    if args.agent and args.peer != "agy":
+        parser.error("--agent selects an AGY agent; request a native Codex subagent in the message")
+    if args.skill and (any(char.isspace() for char in args.skill) or args.skill.startswith(("/", "$"))):
+        parser.error("--skill expects the receiver's skill name without a prefix or spaces")
     workspace = args.workspace.resolve(strict=True)
     if not workspace.is_dir():
         parser.error("workspace must be a directory")
     prompt = args.message if args.message is not None else sys.stdin.buffer.read().decode("utf-8-sig")
     if not prompt.strip():
         parser.error("provide a message")
+    if args.goal:
+        prompt = f"共同目标：{args.goal}\n\n本轮任务：{prompt}\n完成这项分工后直接回复发起方。"
+    if args.skill:
+        invocation = "/" if args.peer == "agy" else "$"
+        prompt = f"{invocation}{args.skill} {prompt}"
     filenames = []
     for path in args.file:
         resolved = (workspace / path).resolve(strict=True)
@@ -160,11 +186,16 @@ def main():
             attachments.append({"name": name, "text": source.read_text(encoding="utf-8-sig")})
         prompt += "\n\nAttached text files (JSON):\n" + json.dumps(attachments, ensure_ascii=False)
     session = str(args.session) if args.session else None
-    ask = ask_agy if args.peer == "agy" else ask_codex
-    result = ask(find_cli(args.peer), session, prompt, workspace)
+    binary = find_cli(args.peer)
+    if args.peer == "agy":
+        result = ask_agy(binary, session, prompt, workspace, args.agent)
+    else:
+        result = ask_codex(binary, session, prompt, workspace)
     actual = result["session"]
     if session and session != actual:
         raise ValueError(f"Unexpected reply session {actual}. Check before continuing.")
+    if args.skill:
+        result["requested_skill"] = args.skill
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False) + "\n").encode("utf-8"))
 
 

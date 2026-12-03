@@ -20,7 +20,7 @@
    ```powershell
    $project = (Resolve-Path 'D:/projects/demo').Path
    $bridge = (Resolve-Path 'D:/tools/antigravity-with-gemini/bin/a2g.js').Path
-   $skillDir = (Resolve-Path '~/.codex/skills/gpt-with-gemini').Path
+   $skillDir = (Resolve-Path '~/.agents/skills/gpt-with-gemini').Path
    $config = (Resolve-Path './wrangler.jsonc').Path
    $workerUrl = 'https://gemini-demo-workspace.<账号子域>.workers.dev'
    node $bridge tunnel choose -w $project --mode quick --json
