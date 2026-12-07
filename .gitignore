@@ -20,3 +20,7 @@ Thumbs.db
 .idea/
 node_modules/
 .wrangler/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
