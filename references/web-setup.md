@@ -1,10 +1,10 @@
 # 让 ChatGPT 和 Gemini 网页版读到本地项目
 
-配好后，你可以在网页对话里直接说「读一下这个项目的 README」，让模型通过连接器打开文件。本地 Agent 负责运行只读桥和 Cloudflare 隧道。你用自己的账号在网页上完成授权。只接一个网页端，就只做对应的一列。
+配好后，在网页对话中点名项目连接器和要读的文件。本地 Agent 负责运行只读桥和 Cloudflare 隧道。用自己的账号完成网页授权。只接一个网页端时按对应的一列操作。
 
 ## 先查有没有现成的连接
 
-从要分享的项目根目录开始。Agent 根据宿主的私有连接手册和已有项目记录核对绝对路径、桥实例、网页账号、连接器及固定地址。健康且匹配的直接做文末的读文件验证。若共享连接器已服务其他项目，优先为新项目建立独立绑定。用户明确要迁移旧入口时才切换原实例。
+默认挂载用户指定项目的真实根目录。Agent 根据宿主的私有连接手册和已有项目记录核对绝对路径、桥实例、网页账号、连接器及固定地址。健康且匹配的直接做文末的读文件验证。若共享连接器已服务其他项目，优先为新项目建立独立绑定。用户明确要迁移旧入口时才切换原实例。
 
 首次配置按实际资源选路线。有 Cloudflare 托管域名可使用下面的 Named Tunnel。只有 Cloudflare 账号时，按[无自有域名的 workers.dev 全流程](workers-dev.md)使用技能内的 Worker 模板和公开桥。此机已装带 Worker 适配器的桥时，沿用后文的实例恢复步骤。若用户只需临时试通，两款公开桥支持 `tunnel choose -w <项目> --mode quick --json`，随后按相同的启动、配对、读文件步骤验通。直接填写临时隧道地址时，重启后需在网页重新配置。
 
@@ -78,8 +78,8 @@ python scripts/check_web_endpoint.py https://gemini-demo.example.com/mcp
 | --- | --- | --- |
 | 在哪里添加 | 打开[插件页](https://chatgpt.com/plugins)，点 **+ → Add custom MCP server**。若账号提示启用开发者模式，按当前设置页提示操作。 | 打开[关联应用](https://gemini.google.com/customize/connectors)，在 **Connected Apps → Custom apps** 里添加应用。 |
 | 填什么 | 取一个能认出项目的名字，写明用途，选择公网 URL，粘贴 **ChatGPT 桥**以 `/mcp` 结尾的 `mcpUrl`，认证选 **OAuth**，创建插件。 | 粘贴 **Gemini 桥**以 `/mcp` 结尾的 `mcpUrl`，点 **Next**。上述桥支持动态注册，Client ID 和 Client Secret 留空。 |
-| 怎样配对 | 在桥的授权页输入本次 ChatGPT 桥的配对码，确认连接，按提示安装或启用插件。 | 在桥的授权页输入本次 Gemini 桥的配对码，确认关联并检查出现的只读工具。 |
-| 怎样使用 | 回到目标对话，输入 `@` 选择刚添加的插件。 | 回到目标对话，输入 `@` 选择刚关联的应用。 |
+| 怎样配对 | 在桥的授权页输入本次 ChatGPT 桥的配对码，确认连接，按提示安装或启用插件。 | 输入本次 Gemini 桥的配对码并确认关联。打开应用详情，在「应用操作」把「只读」组设为「始终允许」，确认 `workspace_info`、`list_directory`、`read_file`、`search_files`、`git_status` 和 `git_diff` 六项都已生效。重绑后同样核对。 |
+| 怎样使用 | 回到目标对话，输入 `@` 选择刚添加的插件。 | 在目标对话写出连接器显示名。未实际调用时输入 `@` 选择应用。 |
 
 配对码只能用一次。打开授权页时，如果手头没有有效码，就用对应桥现场生成：ChatGPT 用 `node $c2c pair -w $project --json`，Gemini 公开桥用 `node $a2g pair -w $project --json`，GRM 则在该实例的配置环境中运行 `node cli.mjs pair`。有账号登录或授权提示时在服务自己的页面完成。界面入口可对照 [ChatGPT 官方说明](https://developers.openai.com/plugins/deploy/connect-chatgpt)和 [Gemini 官方说明](https://support.google.com/gemini/answer/17209137)。
 
