@@ -79,7 +79,7 @@ python scripts/check_web_endpoint.py https://gemini-demo.example.com/mcp
 | 在哪里添加 | 打开[插件页](https://chatgpt.com/plugins)，点 **+ → Add custom MCP server**。若账号提示启用开发者模式，按当前设置页提示操作。 | 打开[关联应用](https://gemini.google.com/customize/connectors)，在 **Connected Apps → Custom apps** 里添加应用。 |
 | 填什么 | 取一个能认出项目的名字，写明用途，选择公网 URL，粘贴 **ChatGPT 桥**以 `/mcp` 结尾的 `mcpUrl`，认证选 **OAuth**，创建插件。 | 粘贴 **Gemini 桥**以 `/mcp` 结尾的 `mcpUrl`，点 **Next**。上述桥支持动态注册，Client ID 和 Client Secret 留空。 |
 | 怎样配对 | 在桥的授权页输入本次 ChatGPT 桥的配对码，确认连接，按提示安装或启用插件。 | 输入本次 Gemini 桥的配对码并确认关联。打开应用详情，在「应用操作」把「只读」组设为「始终允许」，确认 `workspace_info`、`list_directory`、`read_file`、`search_files`、`git_status` 和 `git_diff` 六项都已生效。重绑后同样核对。 |
-| 怎样使用 | 回到目标对话，输入 `@` 选择刚添加的插件。 | 在目标对话写出连接器显示名。未实际调用时输入 `@` 选择应用。 |
+| 怎样使用 | 回到目标对话，输入 `@` 选择刚添加的插件。 | 在目标对话切到「自动」，输入 `@` 并选中项目只读应用。单独查最新进展时，优先新开普通对话。 |
 
 配对码只能用一次。打开授权页时，如果手头没有有效码，就用对应桥现场生成：ChatGPT 用 `node $c2c pair -w $project --json`，Gemini 公开桥用 `node $a2g pair -w $project --json`，GRM 则在该实例的配置环境中运行 `node cli.mjs pair`。有账号登录或授权提示时在服务自己的页面完成。界面入口可对照 [ChatGPT 官方说明](https://developers.openai.com/plugins/deploy/connect-chatgpt)和 [Gemini 官方说明](https://support.google.com/gemini/answer/17209137)。
 
@@ -90,6 +90,8 @@ python scripts/check_web_endpoint.py https://gemini-demo.example.com/mcp
 > 请调用 workspace_info 告诉我工作区名，再调用 read_file 读 README.md，把第一个标题和第一段原文发给我。
 
 让本地 Agent 对照目标目录里的原文。若两个目录的 README 相同，改读一份能区分它们的非敏感文件。网页端报告的工作区和文件内容都吻合，才算该端接通。
+
+Gemini 可以在同一对话同时使用 NotebookLM 和项目只读连接器。笔记本提供背景和历史，当前设计、图表和结果以这轮从本地读到的文件为准。未读到时先说明缺哪份文件，再提示用「自动」和 `@` 选中应用重试。已选中仍未返回时，提示重发或新开普通对话重试。
 
 长期使用时，让系统在登录或开机后启动对应桥和隧道，沿用原工作区、运行账号及状态目录。Windows 可用任务计划程序，macOS 可用 launchd，Linux 可用 systemd。选一个不影响现有协作的时间重启该服务，再用原网页连接器读取同一文件。记录每端的连接器名、地址是否保持一致、实际读到的文件和重启复验结果。如果只能验证公网健康、尚未在网页读到文件，就把网页验读列为待办。
 
