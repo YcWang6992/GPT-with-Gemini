@@ -1,5 +1,9 @@
 # GPT-with-Gemini
 
+项目源码：[YcWang6992/GPT-with-Gemini](https://github.com/YcWang6992/GPT-with-Gemini) · 技能名：`gpt-with-gemini`（GPT with Gemini）
+
+An agent skill connecting ChatGPT and Gemini Web with local Codex and Antigravity: read-only workspace access via MCP, shared skills, and planning, review and execution across existing conversations.
+
 **把 ChatGPT、Gemini 网页版，与本地 Codex、Antigravity（AGY）桌面端和 CLI 连成一支配合默契的团队。**
 
 告别在网页和本地窗口间来回复制代码、手动传文件，也告别单一模型的老毛病——网页端直接读你电脑里的真实项目，两个桌面端在你已经建好、正开着的原对话里双向实时互通，GPT 与 Gemini 围绕同一目标分工互补、互相把关。
