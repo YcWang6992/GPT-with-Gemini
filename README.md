@@ -1,6 +1,4 @@
-# GPT-with-Gemini
-
-项目源码：[YcWang6992/GPT-with-Gemini](https://github.com/YcWang6992/GPT-with-Gemini) · 技能名：`gpt-with-gemini`（GPT with Gemini）
+# MiraDesk
 
 An agent skill connecting ChatGPT and Gemini Web with local Codex and Antigravity: read-only workspace access via MCP, shared skills, and planning, review and execution across existing conversations.
 
@@ -63,13 +61,13 @@ An agent skill connecting ChatGPT and Gemini Web with local Codex and Antigravit
 
 需要 Python 3.9+，以及你准备使用的官方客户端（Codex / Antigravity）已登录。
 
-1. **获取技能源码**（克隆到个人技能目录，已有 `~/.codex/skills/gpt-with-gemini` 可直接复用）：
+1. **获取技能源码**（克隆到个人技能目录，已有 `~/.codex/skills/miradesk` 可直接复用）：
    ```sh
-   git clone https://github.com/YcWang6992/GPT-with-Gemini.git "$HOME/.agents/skills/gpt-with-gemini"
+   git clone https://github.com/YcWang6992/MiraDesk.git "$HOME/.agents/skills/miradesk"
    ```
 2. **让 AGY 共用同一份源码**：
    ```sh
-   cd "$HOME/.agents/skills/gpt-with-gemini"
+   cd "$HOME/.agents/skills/miradesk"
    python scripts/share_skill.py agy .
    ```
 3. **看看当前有哪些可直接联动的桌面会话**（想按某个项目筛选时加上 `--workspace <项目目录>`）：

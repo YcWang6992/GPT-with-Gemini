@@ -70,7 +70,7 @@ def register_agy(source, config):
 
     config.mkdir(parents=True, exist_ok=True)
     # Reserve the staging name so two registrations cannot overwrite each other.
-    staging = manifest.with_name("skills.json.gpt-with-gemini.tmp")
+    staging = manifest.with_name("skills.json.miradesk.tmp")
     stream = staging.open("x", encoding="utf-8", newline="\n")
     try:
         with stream:

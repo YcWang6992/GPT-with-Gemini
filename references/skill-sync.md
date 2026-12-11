@@ -13,13 +13,13 @@
 
 ```sh
 # 已有 Codex 技能，登记给 AGY（本机沿用 ~/.codex/skills 时传对应目录即可）
-python scripts/share_skill.py agy ~/.codex/skills/gpt-with-gemini
+python scripts/share_skill.py agy ~/.codex/skills/miradesk
 
 # 已有 AGY 技能，链接给 Codex
 python scripts/share_skill.py codex ~/.gemini/config/skills/my-review
 ```
 
-如果在 `gpt-with-gemini` 自己所在的目录里登记，也可以直接传 `.`。脚本可以重复执行，并顺着两端实测的差异处理：
+如果在 `miradesk` 自己所在的目录里登记，也可以直接传 `.`。脚本可以重复执行，并顺着两端实测的差异处理：
 
 - **把 Codex 技能登记给 AGY**
   脚本会更新 `~/.gemini/config/skills.json`，按 **UTF-8 无 BOM** 写回真实绝对路径和 `include_only` 名单，同时保留已有条目、`inherits` 和 `exclude` 排除规则。如果配置里原本有指向同一来源的 `~` 路径，脚本也会顺手修成绝对路径并保留原筛选。如果 AGY 自己的技能目录里已经有同名副本，脚本会先停下来提醒你比对两份内容。Windows 实测中 AGY 不会展开 `~`，也曾跳过技能根目录下的 NTFS Junction，因此给 AGY 共享时不要建目录联接，统一通过 `skills.json` 指向实体目录。
@@ -78,7 +78,7 @@ Gemini 网页版的个人技能从本地主源单独打自包含 ZIP：
 需要发布 GitHub 本地安装包时，在仓库根目录基于已验证的提交打包，把输出放到工作区之外：
 
 ```sh
-git -c core.autocrlf=false archive --format=zip --prefix=gpt-with-gemini/ --output=../gpt-with-gemini.zip HEAD SKILL.md README.md LICENSE agents references scripts
+git -c core.autocrlf=false archive --format=zip --prefix=miradesk/ --output=../miradesk.zip HEAD SKILL.md README.md LICENSE agents references scripts
 ```
 
-这份包带着 `gpt-with-gemini/` 前缀，方便用户解压到自己的技能目录，和上面提到的网页技能 ZIP 用途不同。打包后核对压缩包内容和本地 SHA-256，同步 GitHub 分支、版本标签和 Release 附件，再从公开链接把已发布的 ZIP 回读下来比对 SHA-256，并确认标签和分支指向同一个提交。所有验证都放在独立临时目录里完成，通过后顺手清干净临时目录和进程。
+这份包带着 `miradesk/` 前缀，方便用户解压到自己的技能目录，和上面提到的网页技能 ZIP 用途不同。打包后核对压缩包内容和本地 SHA-256，同步 GitHub 分支、版本标签和 Release 附件，再从公开链接把已发布的 ZIP 回读下来比对 SHA-256，并确认标签和分支指向同一个提交。所有验证都放在独立临时目录里完成，通过后顺手清干净临时目录和进程。

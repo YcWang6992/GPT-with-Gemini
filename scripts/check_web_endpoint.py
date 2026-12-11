@@ -1,4 +1,4 @@
-"""Check the public routes of a GPT-with-Gemini bridge without pairing or reading files."""
+"""Check the public routes of a MiraDesk bridge without pairing or reading files."""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 
 def probe(url, read_json=False):
-    request = Request(url, headers={"Accept": "application/json", "User-Agent": "GPT-with-Gemini/1.0 (endpoint check)"})
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": "MiraDesk/1.0 (endpoint check)"})
     try:
         with urlopen(request, timeout=12) as response:
             document = json.load(response) if read_json else None

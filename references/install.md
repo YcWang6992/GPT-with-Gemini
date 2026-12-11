@@ -4,10 +4,10 @@
 
 ## 1. 复用或获取技能源码
 
-先检查本机是否已经有可用的个人或项目安装（例如 `~/.codex/skills/gpt-with-gemini` 或 `~/.agents/skills/gpt-with-gemini`），有现成的就直接复用。全新安装时，从 [GitHub Release](https://github.com/YcWang6992/GPT-with-Gemini/releases/latest) 下载本地安装包解压，或克隆仓库到 `~/.agents/skills/`：
+先检查本机是否已经有可用的个人或项目安装（例如 `~/.codex/skills/miradesk` 或 `~/.agents/skills/miradesk`），有现成的就直接复用。全新安装时，从 [GitHub Release](https://github.com/YcWang6992/MiraDesk/releases/latest) 下载本地安装包解压，或克隆仓库到 `~/.agents/skills/`：
 
 ```sh
-git clone https://github.com/YcWang6992/GPT-with-Gemini.git "$HOME/.agents/skills/gpt-with-gemini"
+git clone https://github.com/YcWang6992/MiraDesk.git "$HOME/.agents/skills/miradesk"
 ```
 
 若本机只有 AGY 环境，先将源码放到长期保留的本地目录，再执行第 3 节登记。若旧目录里已有同名副本，先按[技能同步指南](skill-sync.md)比对后再更新。升级技能不会影响已配好的网页连接。
@@ -20,7 +20,7 @@ git clone https://github.com/YcWang6992/GPT-with-Gemini.git "$HOME/.agents/skill
 
 ## 3. 让 AGY 共用同一份源码
 
-进入刚刚安装好的 `gpt-with-gemini` 目录，运行下面命令把当前实体目录登记给 AGY（可重复运行，保留原有筛选并将同一来源的 `~` 路径规范为绝对路径）：
+进入刚刚安装好的 `miradesk` 目录，运行下面命令把当前实体目录登记给 AGY（可重复运行，保留原有筛选并将同一来源的 `~` 路径规范为绝对路径）：
 
 ```sh
 python scripts/share_skill.py agy .
@@ -33,10 +33,10 @@ python scripts/share_skill.py agy .
 切到目标项目根目录运行 `peer.py` 做一次真实读文件检查，确认返回内容与原文一致：
 
 ```powershell
-python "$HOME/.agents/skills/gpt-with-gemini/scripts/peer.py" agy --new --workspace . --file README.md --message "请读这个项目的 README.md，发回第一行标题。"
+python "$HOME/.agents/skills/miradesk/scripts/peer.py" agy --new --workspace . --file README.md --message "请读这个项目的 README.md，发回第一行标题。"
 ```
 
-若沿用的是 `~/.codex/skills/gpt-with-gemini`，替换脚本路径即可；验证本地 Codex 时把 `agy` 换成 `codex`，保持 `--workspace` 指向项目根目录。
+若沿用的是 `~/.codex/skills/miradesk`，替换脚本路径即可；验证本地 Codex 时把 `agy` 换成 `codex`，保持 `--workspace` 指向项目根目录。
 
 ## 5. 桌面原会话交接与排障
 

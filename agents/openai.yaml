@@ -1,7 +1,7 @@
 interface:
-  display_name: "GPT-with-Gemini"
+  display_name: "MiraDesk"
   short_description: "让 Gemini、ChatGPT 网页版与本地 AGY、Codex 围绕同一目标共同规划、写稿审校并完成任务"
-  default_prompt: "用 $gpt-with-gemini 和 AGY 一起把当前项目的 README 改顺，让新同事一眼看懂怎么用。"
+  default_prompt: "用 $miradesk 和 AGY 一起把当前项目的 README 改顺，让新同事一眼看懂怎么用。"
 
 policy:
   allow_implicit_invocation: true

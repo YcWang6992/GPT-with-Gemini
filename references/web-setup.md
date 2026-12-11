@@ -4,7 +4,7 @@
 
 ## 先查有没有现成的连接
 
-**项目只读桥默认挂载用户指定项目的真实根目录**（仅用户明确要求限定子目录时按指定路径）。Agent 先查宿主私有连接手册和 `~/.config/gpt-with-gemini/workspaces/` 记录，核对绝对路径、桥实例、网页账号、连接器名称与固定地址；健康且匹配的直接跳到文末做读文件验收。共享实例已服务其他项目时，优先为新项目建立独立绑定，仅明确迁移时切换原实例。
+**项目只读桥默认挂载用户指定项目的真实根目录**（仅用户明确要求限定子目录时按指定路径）。Agent 先查宿主私有连接手册和 `~/.config/miradesk/workspaces/` 记录，核对绝对路径、桥实例、网页账号、连接器名称与固定地址；健康且匹配的直接跳到文末做读文件验收。共享实例已服务其他项目时，优先为新项目建立独立绑定，仅明确迁移时切换原实例。
 
 首次配置按资源选路线：有 Cloudflare 托管域名用 Named Tunnel；只有 Cloudflare 账号可按[无自有域名的 workers.dev 全流程](workers-dev.md)使用 `workspace-worker.mjs` 与恢复脚本，或在本机已安装支持 `grm-quick-proxy` / `c2c-quick-proxy` 的多实例桥时按后文 Worker 适配器步骤配置。临时试通可用两款公开桥的 `tunnel choose -w <项目> --mode quick --json`，重启后需在网页更新地址。
 
@@ -91,7 +91,7 @@ python scripts/check_web_endpoint.py https://gemini-demo.example.com/mcp
 
 ## 让下一个 Agent 找到项目
 
-更新宿主私有连接手册对应条目，或在新机写入 `~/.config/gpt-with-gemini/workspaces/<项目名>.md`（**只记非密信息**，绝不写入 OAuth 令牌、配对码或隧道更新密钥）：
+更新宿主私有连接手册对应条目，或在新机写入 `~/.config/miradesk/workspaces/<项目名>.md`（**只记非密信息**，绝不写入 OAuth 令牌、配对码或隧道更新密钥）：
 
 | 字段 | 记录内容 |
 | --- | --- |
