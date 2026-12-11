@@ -73,7 +73,7 @@ python scripts/check_web_endpoint.py https://gemini-demo.example.com/mcp
 | 在哪里添加 | 打开[插件页](https://chatgpt.com/plugins)，点 **+ → Add custom MCP server**（按需开开发者模式）。 | 打开[关联应用](https://gemini.google.com/customize/connectors)，在 **Connected Apps → Custom apps** 添加。 |
 | 填什么 | 填项目名与用途、选公网 URL、粘贴 **ChatGPT 桥**以 `/mcp` 结尾的 `mcpUrl`、认证选 **OAuth**。 | 粘贴 **Gemini 桥**以 `/mcp` 结尾的 `mcpUrl`，点 **Next**（支持动态注册，Client ID/Secret 留空）。 |
 | 怎样配对与设权限 | 输入该桥一次性配对码并启用插件。 | 输入该桥配对码确认关联。打开应用详情，检查列出的**全部只读工具均已启用且无写入/执行工具**（如使用本机 6 工具 GRM 桥，将「只读」组设为「始终允许」并逐项核对 `workspace_info`、`list_directory`、`read_file`、`search_files`、`git_status`、`git_diff`；公开版 A2G/C2C 按其实际 10 项工具列表核对）。重绑后同样复核。 |
-| 怎样使用 | 在对话里输入 `@` 选中对应插件。 | 优先选「自动」模式，已有可调用工具时直接读，未触发时用 `@` 选中目标只读应用；单独查最新项目进展优先新开普通对话。 |
+| 怎样使用 | 在对话里输入 `@` 选中对应插件。 | 保留用户所选模型，已有可调用工具时直接读，未触发时用 `@` 从菜单选中目标只读应用重试；单独查最新项目进展优先新开普通对话。 |
 
 一次性配对码现场生成：ChatGPT 用 `node $c2c pair -w $project --json`，公开 Gemini 桥 用 `node $a2g pair -w $project --json`，GRM 在实例状态环境下用 `node cli.mjs pair`。账号登录与官方授权页面见 [ChatGPT 说明](https://developers.openai.com/plugins/deploy/connect-chatgpt)与 [Gemini 说明](https://support.google.com/gemini/answer/17209137)。
 
@@ -85,7 +85,7 @@ python scripts/check_web_endpoint.py https://gemini-demo.example.com/mcp
 
 本地对照原文一致且对应桥日志记下真实工具调用（`workspace_info` / `read_file`）才算接通（若多目录都有同内容 `README.md`，改读能唯一区分的非敏感文件）。注意两项常见网页行为：
 - **共存优先级**：Gemini 同一对话可同时挂载 NotebookLM 与本地只读连接器，笔记本只提供背景与历史，当前设计、图表和结果一律以本轮连接器实读为准。
-- **未触发兜底**：若本轮未读到目标本地文件，先简明指出哪份文件未读到，并提示切到「自动」后输入 `@` 选中应用重试；已选中仍未返回时，提示重发或新开普通对话重试。验收控制在 1–2 个对话内并在确认后清理。
+- **未触发兜底**：若本轮未读到目标本地文件，先简明指出哪份文件未读到，区分未实际调用与工具返回错误；先保留用户所选模型，输入 `@` 从菜单选中应用重试。已选中仍失败时按返回错误排查，必要时再用「自动」对照或新开普通对话，不将一次失败写成该模型不支持 MCP。验收控制在 1–2 个对话内并在确认后清理。
 
 长期使用时注册开机/登录后自动恢复任务（Windows 任务计划程序 / macOS `launchd` / Linux `systemd`），保持原工作区、运行账号与状态目录。选闲时重启服务后，再用原网页连接器重读同一文件验收，记录到下节手册（若只能完成公网健康检查，明确将网页实读列为待办）。
 
