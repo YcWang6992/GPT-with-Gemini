@@ -24,8 +24,6 @@ else:
 
 NEON = "gemini-4-neon-high"
 HYDROGEN = "gemini-4-hydrogen-xhigh"
-CODEX_MODEL = "gpt-6.2-sol"
-CODEX_EFFORT = "max"
 WIN_CMD_UTF16_LIMIT = 32767
 IDLE_STATES = {"RUN_STATE_IDLE"}
 
@@ -913,20 +911,15 @@ def ask_codex_desktop_queue(binary, thread_id, prompt, open_if_unloaded=True, st
         time.sleep(0.5)
 
 
-def ask_codex_exec(binary, session, prompt, workspace):
+def ask_codex_exec(binary, session, prompt, workspace, *, model=None, effort=None):
     args = [binary, "exec"]
     if session:
         args.append("resume")
-    args.extend(
-        [
-            "--json",
-            "--skip-git-repo-check",
-            "--model",
-            CODEX_MODEL,
-            "-c",
-            f'model_reasoning_effort="{CODEX_EFFORT}"',
-        ]
-    )
+    args.extend(["--json", "--skip-git-repo-check"])
+    if model:
+        args.extend(["--model", model])
+    if effort:
+        args.extend(["-c", f"model_reasoning_effort={json.dumps(effort)}"])
     if session:
         args.append(session)
     run = subprocess.run(args + ["-"], cwd=workspace, input=prompt.encode("utf-8"), stdout=subprocess.PIPE)
@@ -957,8 +950,8 @@ def ask_codex_exec(binary, session, prompt, workspace):
         "session": session_id,
         "surface": "codex-cli",
         "reply": reply,
-        "requested_model": CODEX_MODEL,
-        "requested_effort": CODEX_EFFORT,
+        "requested_model": model,
+        "requested_effort": effort,
     }
 
 
@@ -1104,6 +1097,8 @@ def main():
     group.add_argument("--session", help="Exact peer conversation UUID (or codex://threads/<UUID>)")
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--surface", choices=("auto", "desktop", "cli"), default="auto")
+    parser.add_argument("--model", help="Override the configured Codex CLI model")
+    parser.add_argument("--effort", help="Override Codex CLI reasoning effort")
     parser.add_argument("--title", help="Optional conversation title when creating an AGY Desktop chat")
     parser.add_argument("--file", action="append", type=Path, default=[], help="Input file in the shared workspace (repeatable)")
     parser.add_argument(
@@ -1121,6 +1116,12 @@ def main():
     parser.add_argument("--timeout", type=int, default=0, help="Seconds to wait for Desktop turn completion (0 = unlimited)")
     args = parser.parse_args()
 
+    if args.model is not None or args.effort is not None:
+        if args.peer != "codex" or args.surface == "desktop":
+            parser.error("--model and --effort apply only to Codex CLI.")
+        for value in (args.model, args.effort):
+            if value is not None and (not value or value.startswith("-") or any(c.isspace() for c in value)):
+                parser.error("Model and effort must each be a single nonempty identifier.")
     if args.agent and args.peer != "agy":
         parser.error("--agent selects an AGY agent; request a native Codex subagent in the message")
     if args.skill and (any(char.isspace() for char in args.skill) or args.skill.startswith(("/", "$"))):
@@ -1176,7 +1177,7 @@ def main():
                 raise ValueError(
                     f"Codex CLI cannot register a Desktop sidebar thread. Create one in Codex Desktop ({uri}) and pass its UUID to --session."
                 )
-            result = ask_codex_exec(binary, None, prompt, workspace)
+            result = ask_codex_exec(binary, None, prompt, workspace, model=args.model, effort=args.effort)
         else:
             if os.environ.get("CODEX_THREAD_ID") == session:
                 raise ValueError(f"Cannot synchronously send to the current active Codex thread {session}.")
@@ -1190,12 +1191,14 @@ def main():
                 raise ValueError(f"Cannot inspect writer lock for Codex thread {session}; check file permissions.")
             locked = lock_state == "locked"
             desktop_up = is_codex_desktop_running()
+            if args.surface == "auto" and desktop_up and thread["source"] == "vscode" and (args.model or args.effort):
+                parser.error("Desktop sessions inherit the active model and effort. Omit CLI overrides to continue.")
             if args.surface == "cli":
                 if locked:
                     raise ValueError(
                         f"Codex thread {session} is currently locked by an active writer; omit --surface cli to queue into Codex Desktop."
                     )
-                result = ask_codex_exec(binary, session, prompt, workspace)
+                result = ask_codex_exec(binary, session, prompt, workspace, model=args.model, effort=args.effort)
             elif args.surface == "desktop":
                 if not desktop_up:
                     raise ValueError("Codex Desktop is not running; launch Codex Desktop or omit --surface desktop.")
@@ -1218,7 +1221,7 @@ def main():
                         binary, session, prompt, open_if_unloaded=True, start_timeout=args.start_timeout, timeout=args.timeout
                     )
                 else:
-                    result = ask_codex_exec(binary, session, prompt, workspace)
+                    result = ask_codex_exec(binary, session, prompt, workspace, model=args.model, effort=args.effort)
 
     actual = result["session"]
     if session and session != actual:
