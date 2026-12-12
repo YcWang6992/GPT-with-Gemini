@@ -22,8 +22,6 @@ else:
     import fcntl
 
 
-NEON = "gemini-4-neon-high"
-HYDROGEN = "gemini-4-hydrogen-xhigh"
 WIN_CMD_UTF16_LIMIT = 32767
 IDLE_STATES = {"RUN_STATE_IDLE"}
 
@@ -146,21 +144,25 @@ def open_deep_link(uri):
         raise ValueError(f"Failed to open deep link {uri}: {detail}")
 
 
-def _is_model_rejection(reason):
-    unavailable = re.search(
-        r"invalid model selection|unknown model|model[_ ]not[_ ]found|"
-        r"model.{0,100}(?:unavailable|not available|not supported|capacity|exhausted|quota exceeded)|"
-        r"(?:quota|capacity|rate limit).{0,100}(?:(?:for|on) (?:this |the )?model|neon)",
-        reason,
-        re.I,
-    )
-    rate_limited = re.search(
-        r"\b429\b|quota (?:is )?(?:exhausted|exceeded)|rate.limit exceeded|resource_exhausted",
-        reason,
-        re.I,
-    )
-    shared_limit = re.search(r"\b(account|project|billing|organi[sz]ation|login|oauth)\b", reason, re.I)
-    return bool(unavailable or (rate_limited and not shared_limit))
+def _resolve_agy_desktop_host_model(hub):
+    """Read the running AGY Desktop host's configured default model slug without hardcoded preferences."""
+    try:
+        st = ls_post(hub, "exa.language_server_pb.LanguageServerService", "GetUserStatus", {}, timeout=5)
+    except (OSError, ValueError):
+        return None
+    ccm = (st.get("userStatus") or {}).get("cascadeModelConfigData") or {}
+    dom = (ccm.get("defaultOverrideModelConfig") or {}).get("modelOrAlias") or {}
+    target = dom.get("model") or dom.get("alias")
+    if not target:
+        return None
+    for mc in ccm.get("clientModelConfigs") or []:
+        moa = mc.get("modelOrAlias") or {}
+        if (moa.get("model") or moa.get("alias")) == target:
+            label = (mc.get("label") or "").strip()
+            slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+            if slug:
+                return slug
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -463,17 +465,17 @@ def ask_agy_desktop(session, prompt, workspace, title=None, timeout=0):
     if project_id:
         base_req["projectId"] = project_id
 
-    requested = NEON
-    fallback_reason = None
+    host_model = _resolve_agy_desktop_host_model(hub)
+    create_req = dict(base_req)
+    if host_model:
+        create_req["model"] = host_model
     try:
-        created = ls_post(hub, "product.v1.ConversationService", "CreateConversation", {**base_req, "model": NEON}, timeout=15)
+        created = ls_post(hub, "product.v1.ConversationService", "CreateConversation", create_req, timeout=15)
     except HubHttpError as err:
-        if err.status_code not in (400, 429) or not _is_model_rejection(err.detail):
+        if not host_model or err.status_code != 400:
             raise
-        fallback_reason = str(err)
-        print(f"AGY Neon High unavailable ({fallback_reason}). Switching to Hydrogen XHigh.", file=sys.stderr, flush=True)
-        requested = HYDROGEN
-        created = ls_post(hub, "product.v1.ConversationService", "CreateConversation", {**base_req, "model": HYDROGEN}, timeout=15)
+        host_model = None
+        created = ls_post(hub, "product.v1.ConversationService", "CreateConversation", base_req, timeout=15)
 
     cid = created["conversation"]["id"]
     actual_project_id = created.get("conversation", {}).get("metadata", {}).get("projectId") or project_id
@@ -489,24 +491,23 @@ def ask_agy_desktop(session, prompt, workspace, title=None, timeout=0):
         "session": cid,
         "surface": "agy-desktop",
         "reply": reply,
-        "requested_model": requested,
         "model": model,
         "step_index": step_index,
         "request_id": req_id,
     }
+    if host_model:
+        out["requested_model"] = host_model
     if actual_project_id:
         out["project_id"] = actual_project_id
-    if fallback_reason:
-        out["fallback_reason"] = fallback_reason
     return out
 
 
-class ModelUnavailable(ValueError):
-    pass
-
-
-def agy_cli_turn(binary, session, prompt, workspace, model, agent=None):
-    args = [binary, "--model", model, "--input-format", "stream-json", "--output-format", "stream-json"]
+def ask_agy_cli(binary, session, prompt, workspace, agent=None, *, model=None, effort=None):
+    args = [binary, "--input-format", "stream-json", "--output-format", "stream-json"]
+    if model:
+        args.extend(["--model", model])
+    if effort:
+        args.extend(["--effort", effort])
     if agent:
         args.extend(["--agent", agent])
     if session:
@@ -517,7 +518,6 @@ def agy_cli_turn(binary, session, prompt, workspace, model, agent=None):
     result = {}
     reported_model = None
     reported_agent = None
-    work_started = False
     diagnostic = ""
     for line in run.stdout.splitlines():
         if not line.strip():
@@ -532,10 +532,6 @@ def agy_cli_turn(binary, session, prompt, workspace, model, agent=None):
         if event.get("event") == "init":
             reported_model = event["init"].get("model")
             reported_agent = event["init"].get("agent")
-        elif event.get("event") == "step_update":
-            step = event["step_update"]
-            if step.get("step_type") not in {"user_input", "error", "checkpoint"}:
-                work_started = True
         elif event.get("event") == "result":
             result = event["result"]
     if run.returncode or result.get("status") != "SUCCESS" or not result.get("response"):
@@ -546,34 +542,21 @@ def agy_cli_turn(binary, session, prompt, workspace, model, agent=None):
             or f"AGY status: {result.get('status')}"
         )
         reason = error.split("Available models:", 1)[0].strip() or error
-        if _is_model_rejection(reason) and not work_started:
-            raise ModelUnavailable(reason)
-        raise ValueError(f"{model}: {reason}")
+        prefix = f"{model}: " if model else "AGY CLI: "
+        raise ValueError(f"{prefix}{reason}")
     output = {
         "session": result["conversation_id"],
         "surface": "agy-cli",
         "reply": result["response"],
-        "requested_model": model,
         "model": reported_model,
     }
+    if model:
+        output["requested_model"] = model
+    if effort:
+        output["requested_effort"] = effort
     if agent:
         output.update(requested_agent=agent, agent=reported_agent)
     return output
-
-
-def ask_agy_cli(binary, session, prompt, workspace, agent=None):
-    try:
-        return agy_cli_turn(binary, session, prompt, workspace, NEON, agent)
-    except ModelUnavailable as error:
-        reason = str(error)
-    notice = f"AGY Neon High unavailable ({reason}). Switching to Hydrogen XHigh."
-    print(notice, file=sys.stderr, flush=True)
-    try:
-        result = agy_cli_turn(binary, session, prompt, workspace, HYDROGEN, agent)
-    except (OSError, ValueError, KeyError) as error:
-        raise ValueError(f"{notice} Hydrogen XHigh failed: {error}") from error
-    result["fallback_reason"] = reason
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1097,8 +1080,8 @@ def main():
     group.add_argument("--session", help="Exact peer conversation UUID (or codex://threads/<UUID>)")
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--surface", choices=("auto", "desktop", "cli"), default="auto")
-    parser.add_argument("--model", help="Override the configured Codex CLI model")
-    parser.add_argument("--effort", help="Override Codex CLI reasoning effort")
+    parser.add_argument("--model", help="Optional model override for CLI mode (defaults to host configuration)")
+    parser.add_argument("--effort", help="Optional reasoning effort override for CLI mode (defaults to host configuration)")
     parser.add_argument("--title", help="Optional conversation title when creating an AGY Desktop chat")
     parser.add_argument("--file", action="append", type=Path, default=[], help="Input file in the shared workspace (repeatable)")
     parser.add_argument(
@@ -1117,8 +1100,8 @@ def main():
     args = parser.parse_args()
 
     if args.model is not None or args.effort is not None:
-        if args.peer != "codex" or args.surface == "desktop":
-            parser.error("--model and --effort apply only to Codex CLI.")
+        if args.surface == "desktop":
+            parser.error("--model and --effort apply only to CLI mode; Desktop sessions inherit host configuration.")
         for value in (args.model, args.effort):
             if value is not None and (not value or value.startswith("-") or any(c.isspace() for c in value)):
                 parser.error("Model and effort must each be a single nonempty identifier.")
@@ -1158,17 +1141,17 @@ def main():
 
     if args.peer == "agy":
         result = None
-        if args.surface in ("auto", "desktop") and not args.agent:
+        if args.surface in ("auto", "desktop") and not args.agent and not args.model and not args.effort:
             result = ask_agy_desktop(session, prompt, workspace, title=args.title, timeout=args.timeout)
         if result is None:
             if args.surface == "desktop":
-                if args.agent:
-                    raise ValueError("--agent is only supported with --surface cli; pass subagent instructions in the prompt for Desktop.")
+                if args.agent or args.model or args.effort:
+                    raise ValueError("--agent/--model/--effort are only supported with --surface cli; Desktop sessions inherit host configuration.")
                 raise ValueError(
                     f"AGY Desktop target not reachable ({'conversation ' + session + ' not found on live hub' if session else 'no live AGY Desktop hub found'})."
                 )
             binary = find_cli("agy")
-            result = ask_agy_cli(binary, session, prompt, workspace, args.agent)
+            result = ask_agy_cli(binary, session, prompt, workspace, args.agent, model=args.model, effort=args.effort)
     else:
         binary = find_cli("codex")
         if args.new:
