@@ -18,7 +18,7 @@ An agent skill connecting ChatGPT and Gemini Web with local Codex and Antigravit
 - **Gemini / AGY** 擅长理解真实意图、立意规划、前端视觉与自然流畅的表达，但有时容易乐观跳步；
 - **GPT / Codex** 擅长核查底层代码、数据口径、边界漏洞与严谨落地，但常常过度防御、爱加免责套话。
 
-跨家族协作时，默认按一套清晰主序运转：**Gemini 侧先手立意与起草初稿 → GPT / Codex 侧对照真实文件核查事实与落地验证 → 回到同一位 Gemini 手里筛掉过度防御并改定 → GPT / Codex 侧终核事实与完整性后交付**。同家族跨端协作（如 `ChatGPT 网页 ↔ Codex` 或 `Gemini 网页 ↔ AGY`）则由网页端牵头规划、本地接力落地，既不抢活也不重复跑无用测试。
+跨家族协作时，默认按一套清晰主序运转：**Gemini 侧先手立意与起草初稿 → GPT / Codex 侧对照真实文件只读核查并提编号意见（高影响改动本拍不动工）→ 回到同一位 Gemini 手里筛掉过度防御并定案 → 执行端落地实施与终核交付**。同家族跨端协作（如 `ChatGPT 网页 ↔ Codex` 或 `Gemini 网页 ↔ AGY`）则由网页端牵头规划、本地接力落地，既不抢活也不重复跑无用测试。
 
 ### 3. 两个桌面端实时互通，全过程可视化
 以前跨 Agent 协作常常是“在看不见的后台 CLI 里跑完扔回一段字”。现在无论从 **AGY Desktop** 联系 **Codex Desktop**，还是从 **Codex Desktop** 联系 **AGY Desktop**，都可以直接把任务发进你**已经建好、正开着的桌面原对话**里：
